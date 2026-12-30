@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ngspice Vector Explorer — Prototype</title>
+<style>
+:root{color-scheme:dark;--bg:#17191c;--panel:#22262b;--panel2:#292e34;--line:#3a4149;--text:#e7eaee;--muted:#aab2bc;--accent:#77b7ff;--green:#9bd7a7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif}
+main{max-width:1450px;margin:0 auto;padding:22px}
+h1{font-size:21px;font-weight:600;margin:0 0 5px}h2{font-size:15px;font-weight:600;margin:0 0 12px}
+.sub{color:var(--muted);margin-bottom:18px}
+textarea{width:100%;min-height:210px;resize:vertical;background:#101215;color:#e5e9ef;border:1px solid var(--line);border-radius:6px;padding:12px;font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}
+button,select,input{font:inherit;color:inherit;background:#30363d;border:1px solid #4a535e;border-radius:5px;padding:6px 9px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}button.primary{background:#24527d;border-color:#3979b5}
+button.small{font-size:12px;padding:4px 7px}
+.topbar{display:flex;gap:10px;align-items:center;margin:10px 0 14px;flex-wrap:wrap}
+.note,.status{color:var(--muted);font-size:12px}.status{margin-left:auto}
+.summary{display:flex;gap:18px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:12px 0}
+.columns{display:grid;grid-template-columns:repeat(3,minmax(280px,1fr));gap:12px;align-items:start}
+.group{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.grouphead{padding:10px 12px;background:var(--panel2);border-bottom:1px solid var(--line);font-weight:600;display:flex;justify-content:space-between}
+.vector{border-bottom:1px solid #343a41}.vector:last-child{border-bottom:0}
+.vhead{display:flex;align-items:center;gap:7px;padding:7px 9px;min-height:36px}
+.vhead:hover{background:#2b3036}
+.fold{width:22px;padding:1px 3px;background:transparent;border:0;color:var(--muted)}
+.vname{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;flex:1;overflow-wrap:anywhere}
+.kind{font-size:10px;color:var(--muted);border:1px solid #454d56;border-radius:10px;padding:1px 6px}
+.details{padding:4px 10px 10px 37px;background:#1d2024;display:none}
+.vector.open .details{display:block}
+.action{padding:8px 0;border-bottom:1px solid #30363a}.action:last-child{border:0}
+.actiontitle{font-size:12px;font-weight:600;margin-bottom:6px;color:#dce4ec}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.controls label{font-size:11px;color:var(--muted);display:flex;gap:4px;align-items:center}
+.controls input{width:76px;padding:4px 6px;font-size:12px}
+.controls select{padding:4px 6px;font-size:12px}
+.add{font-size:11px;padding:4px 8px;background:#254b3b;border-color:#397357}
+.output{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+.outputtop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.output.floating{position:fixed;right:18px;bottom:18px;width:min(560px,calc(100vw - 36px));height:290px;z-index:1000;margin:0;box-shadow:0 8px 30px #0009;display:flex;flex-direction:column;background:rgba(34,38,43,.97)}
+.output.floating pre{flex:1;min-height:0;overflow:auto;margin-bottom:0}
+.output.docked pre{max-height:420px;overflow:auto}
+.output-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:400}
+.output-toggle input{accent-color:var(--accent)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101215;border:1px solid var(--line);border-radius:5px;padding:12px;min-height:65px;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+.empty{padding:16px;color:var(--muted);font-size:12px}
+.warn{color:#e5c27c}.ok{color:var(--green)}
+@media(max-width:980px){.columns{grid-template-columns:repeat(2,minmax(260px,1fr))}}
+@media(max-width:650px){main{padding:12px}.columns{grid-template-columns:1fr}.status{margin-left:0}}
+</style>
+</head>
+<body>
+<main>
+  <h1>ngspice Vector Explorer</h1>
+  <div class="sub">A local, browser-only prototype for exploring source vectors and building ngspice commands.</div>
+  <div class="topbar" style="margin-top:0">
+    <input id="netlistFile" type="file" accept=".cir,.sp,.spi,.net,.ckt,.txt" hidden>
+    <button class="primary" id="importNetlist">Import netlist</button>
+    <input id="netlistPath" type="text" readonly placeholder="No netlist file selected" aria-label="Selected netlist file" style="flex:1;min-width:220px">
+    <button id="reloadNetlist" disabled>Reload file</button>
+  </div>
+  <h2>1. Netlist</h2>
+  <textarea id="netlist" spellcheck="false" aria-label="SPICE netlist"></textarea>
+  <div class="topbar">
+    <button class="primary" id="analyze">Analyze netlist</button>
+    <button id="loadExample">Reload example</button>
+    <span class="note">Parsing is done locally in this page. No upload or server.</span>
+    <span class="status" id="status">Waiting for analysis.</span>
+  </div>
+  <div id="results" hidden>
+    <div class="summary" id="summary"></div>
+    <section class="output" style="margin:12px 0">
+      <h2>Global time boundaries</h2>
+      <div class="controls" style="gap:12px">
+        <label>From <input id="globalFrom" type="text" value="0" style="width:85px"></label>
+        <label>Variable <input id="globalFromName" type="text" value="t_start" style="width:105px"></label>
+        <label>To <input id="globalTo" type="text" value="" placeholder="e.g. 50u" style="width:85px"></label>
+        <label>Variable <input id="globalToName" type="text" value="t_end" style="width:105px"></label>
+      </div>
+      <div class="note" style="margin-top:7px">These defaults are used by newly added scalar measurements. You can override either boundary in an individual measurement. Changes do not rewrite commands already generated.</div>
+    </section>
+    <div class="note" style="margin:0 0 10px">Expand a source vector, choose an operation and its parameters, then click Add. Each click adds a command line to the list below.</div>
+    <div class="columns" id="columns"></div>
+    <section class="output floating" id="outputPanel">
+      <div class="outputtop"><h2 style="margin:0">Generated ngspice commands</h2><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label class="output-toggle"><input type="checkbox" id="floatingToggle" checked> Floating output</label><button class="small" id="copy">Copy</button> <button class="small" id="clear">Clear generated lines</button></div></div>
+      <div class="note" style="margin-top:6px">These are command snippets for a <code>.control</code> block (or interactive ngspice session). Measurements are scalar results; <code>let</code> expressions create vectors.</div>
+      <pre id="commands">* Select an operation above to build commands.</pre>
+    </section>
+  </div>
+</main>
+<script>
+const example = `* Buck Converter - abbreviated example netlist
+V1 Vin 0 DC 12
+R1 Vin Gate 10k
+R2 Gate 0 2.2k
+C1 Gate 0 100n
+L1 Vin Vout 470u
+D1 0 Vout D1n5817
+Rload Vout 0 8
+Q1 Vout Gate 0 2N3904
+M1 Vin Gate Vout Vout IRF9540
+XU1 Gate Vout 0 TLC555_6
+.tran 1n 100u
+.end`;
+const $=id=>document.getElementById(id);
+let sources=[], vectorGroups=[], generatedLines=[], globalSnapshot=null;
+$('netlist').value=example;
+let selectedNetlistFile=null;
+$('importNetlist').onclick=()=>$('netlistFile').click();
+$('netlistFile').addEventListener('change',async()=>{
+ const file=$('netlistFile').files?.[0];
+ if(!file)return;
+ selectedNetlistFile=file;
+ $('netlistPath').value=file.name;
+ $('reloadNetlist').disabled=false;
+ await loadSelectedNetlist();
+});
+async function loadSelectedNetlist(){
+ if(!selectedNetlistFile)return;
+ try{
+  $('netlist').value=await selectedNetlistFile.text();
+  $('status').textContent=`Loaded ${selectedNetlistFile.name}. Click Analyze.`;
+ }catch(err){
+  $('status').textContent=`Could not read ${selectedNetlistFile.name}: ${err.message}`;
+ }
+}
+$('reloadNetlist').onclick=loadSelectedNetlist;
+$('loadExample').onclick=()=>{$('netlist').value=example;$('status').textContent='Example loaded. Click Analyze.'};
+function cleanLines(s){
+ const out=[]; for(const raw of s.split(/\r?\n/)){let t=raw.trim();if(!t||/^[*;]/.test(t))continue;
+ if(/^\+/.test(t)&&out.length)out[out.length-1]+=' '+t.slice(1).trim();else out.push(t)}
+ return out;
+}
+function analyze(){
+ const lines=cleanLines($('netlist').value), nodes=new Set(), currents=[], bjts=[];
+ const addNode=n=>{if(n && n!=='0' && !/^\$/.test(n))nodes.add(n)};
+ for(const line of lines){
+  if(/^\./.test(line))continue;
+  const tok=line.split(/\s+/), name=tok[0], type=name[0]?.toUpperCase();
+  if(!type||tok.length<3)continue;
+  // Standard SPICE primitive terminal counts. Models and values are intentionally not interpreted.
+  const nodeCounts={R:2,C:2,L:2,D:2,V:2,I:2,Q:3,M:4,J:3,E:4,G:4,F:2,H:2,S:4,W:2,B:2};
+  if(nodeCounts[type]){
+   const count=nodeCounts[type]; if(tok.length<count+1)continue;
+   for(let i=1;i<=count;i++)addNode(tok[i]);
+   if(type==='Q')bjts.push({name:name.toLowerCase(),label:name,kind:'BJT'});
+   else if(type==='M')currents.push({name:`@${name.toLowerCase()}[id]`,label:`@${name.toLowerCase()}[id]`,kind:'MOSFET drain current'});
+   else if(type==='J')currents.push({name:`@${name.toLowerCase()}[id]`,label:`@${name.toLowerCase()}[id]`,kind:'JFET drain current'});
+   else if(['R','C','L','D','V','I','B','E','G','F','H'].includes(type))currents.push({name:`i(${name})`,label:`i(${name})`,kind:type==='V'||type==='I'?'source current':'element current'});
+  } else if(type==='X'){
+   // Subcircuit pin count cannot be inferred safely without resolving the .subckt declaration.
+   // Keep its instance visible as a note rather than asserting i(X...) is available.
+  }
+ }
+ const voltageVectors=Array.from(nodes)
+  .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
+  .map(n=>({name:`v(${n})`,kind:'Node voltage'}));
+ const currentVectors=currents
+  .sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
+ const transistorVectors=bjts
+  .sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}))
+  .flatMap(q=>['ic','ib','ie'].map(term=>({name:`@${q.name}[${term}]`,label:`@${q.name}[${term}]`,kind:`${q.label} terminal current`})));
+ const vecs=[...voltageVectors,...currentVectors,...transistorVectors];
+ vectorGroups=[
+  {title:'Node voltages',items:voltageVectors},
+  {title:'Element / device currents',items:currentVectors},
+  {title:'Transistor terminal currents',items:transistorVectors}
+ ];
+ sources=vecs;generatedLines=[];globalSnapshot=null;render();
+ $('results').hidden=false;
+ $('summary').innerHTML=`<span><b>${vecs.length}</b> candidate source vectors</span><span><b>${nodes.size}</b> non-ground nodes</span><span><b>${currents.length}</b> element-current vectors</span><span><b>${bjts.length}</b> BJTs</span><span class="warn">Analysis is structural; model-dependent vectors may need verification in ngspice.</span>`;
+ $('status').textContent=`Analyzed ${vecs.length} candidate vectors.`;
+}
+function render(){
+ $('columns').innerHTML='';
+ let globalIndex=0;
+ vectorGroups.forEach(group=>{
+  const box=document.createElement('section');box.className='group';
+  box.innerHTML=`<div class="grouphead"><span>${group.title}</span><span class="note">${group.items.length}</span></div>`;
+  if(!group.items.length)box.innerHTML+=`<div class="empty">No vectors detected in this category.</div>`;
+  group.items.forEach(v=>{
+   box.appendChild(makeVector({...v,index:globalIndex}));
+   globalIndex++;
+  });
+  $('columns').appendChild(box);
+ });
+ updateOutput();
+}
+function makeVector(v){
+ const el=document.createElement('div');el.className='vector';el.dataset.index=v.index;
+ const head=document.createElement('div');head.className='vhead';
+ const fold=document.createElement('button');fold.className='fold';fold.textContent='▸';fold.title='Show operations';
+ fold.onclick=()=>{el.classList.toggle('open');fold.textContent=el.classList.contains('open')?'▾':'▸'};
+ const name=document.createElement('span');name.className='vname';name.textContent=v.name;
+ const kind=document.createElement('span');kind.className='kind';kind.textContent=v.kind;
+ head.append(fold,name,kind);el.appendChild(head);
+ const details=document.createElement('div');details.className='details';
+ details.appendChild(measureAction(v));details.appendChild(singlePointAction(v));details.appendChild(derivedAction(v));el.appendChild(details);
+ return el;
+}
+function actionBlock(title){const d=document.createElement('div');d.className='action';const t=document.createElement('div');t.className='actiontitle';t.textContent=title;d.appendChild(t);return d}
+function addAction(v,obj){
+ if(!globalSnapshot){
+  globalSnapshot={
+   fromValue:$('globalFrom').value.trim(),
+   fromName:safeName($('globalFromName').value)||'t_start',
+   toValue:$('globalTo').value.trim(),
+   toName:safeName($('globalToName').value)||'t_end'
+  };
+ }
+ const command=format(obj,v);
+ generatedLines.push({source:v.name,command});
+ updateOutput();
+ $('status').textContent=`Added command for ${v.name}.`;
+}
+function field(label,value,type='text',width){const l=document.createElement('label');l.textContent=label;const i=document.createElement('input');i.type=type;i.value=value;if(width)i.style.width=width;l.appendChild(i);return {wrap:l,input:i}}
+function measureAction(v){
+ const d=actionBlock('Scalar measurements');
+ const row=document.createElement('div');row.className='controls';
+ const op=document.createElement('select');
+ ['MAX','MIN','AVG','RMS','PP','INTEG'].forEach(x=>{
+  let o=document.createElement('option');o.value=x;
+  o.textContent=x==='PP'?'Peak-to-peak':x==='INTEG'?'Integral':x;
+  op.appendChild(o);
+ });
+ const from=field('From','$&t_start','text','90px');
+ const to=field('To','$&t_end','text','90px');
+ const name=field('Result',safeName(v.name)+'_max','text','105px');
+ const syncGlobal=()=>{
+  const fn=safeName($('globalFromName').value)||'t_start';
+  const tn=safeName($('globalToName').value)||'t_end';
+  from.input.value=$('globalFrom').value.trim()?`$&${fn}`:'';
+  to.input.value=$('globalTo').value.trim()?`$&${tn}`:'';
+ };
+ syncGlobal();
+ const restoreGlobalBoundary=(input, globalValueId, globalNameId)=>{
+  input.addEventListener('blur',()=>{
+   if(!input.value.trim() && $(globalValueId).value.trim()){
+    const variableName=safeName($(globalNameId).value)||(globalValueId==='globalFrom'?'t_start':'t_end');
+    input.value=`$&${variableName}`;
+   }
+  });
+ };
+ restoreGlobalBoundary(from.input,'globalFrom','globalFromName');
+ restoreGlobalBoundary(to.input,'globalTo','globalToName');
+ const update=()=>{
+  name.input.value=safeName(v.name)+'_'+op.value.toLowerCase();
+ };
+ op.onchange=update;update();
+ const add=document.createElement('button');add.className='add';add.textContent='＋ Add';
+ add.onclick=()=>{
+  const params={type:'meas',op:op.value,from:from.input.value.trim(),to:to.input.value.trim(),name:name.input.value.trim()||'measurement'};
+  addAction(v,params);
+ };
+ row.append(op,from.wrap,to.wrap,name.wrap,add);d.appendChild(row);
+ const hint=document.createElement('div');hint.className='note';hint.style.marginTop='5px';
+ hint.textContent='MAX, MIN, AVG, RMS, PP and INTEG use optional From / To bounds.';
+ d.appendChild(hint);
+ return d;
+}
+function singlePointAction(v){
+ const d=actionBlock('Single-point measurements');
+ const row=document.createElement('div');row.className='controls';
+ const op=document.createElement('select');
+ [['first','First value'],['last','Last value'],['find','Value at specified time (FIND)']].forEach(([value,label])=>{
+  const option=document.createElement('option');option.value=value;option.textContent=label;op.appendChild(option);
+ });
+ const at=field('At','25u','text','75px');
+ const name=field('Result',safeName(v.name)+'_first','text','115px');
+ const update=()=>{
+  at.wrap.style.display=op.value==='find'?'flex':'none';
+  name.input.value=safeName(v.name)+(op.value==='find'?'_at_time':`_${op.value}`);
+ };
+ op.onchange=update;update();
+ const add=document.createElement('button');add.className='add';add.textContent='＋ Add';
+ add.onclick=()=>addAction(v,{type:'point',op:op.value,at:at.input.value.trim(),name:name.input.value.trim()||'point_value'});
+ row.append(op,at.wrap,name.wrap,add);d.appendChild(row);
+ const hint=document.createElement('div');hint.className='note';hint.style.marginTop='5px';
+ hint.textContent='Retrieves the first or final stored sample, or uses FIND to retrieve the vector value at a specified time or sweep value.';
+ d.appendChild(hint);
+ return d;
+}
+function derivedAction(v){
+ const d=actionBlock('Derived vectors');
+ const row=document.createElement('div');row.className='controls';
+ const op=document.createElement('select');[['deriv','Derivative','_deriv'],['integ','Integral vector','_integ'],['abs','Absolute value','_abs'],['neg','Negate','_neg'],['scale','Multiply by factor','_scale'],['offset','Add offset','_offset']].forEach(([a,b])=>{let o=document.createElement('option');o.value=a;o.textContent=b;op.appendChild(o)});
+ const val=field('Value','2','text','60px'),name=field('New vector',safeName(v.name)+'_deriv','text','115px');
+ const suffixes={deriv:'_deriv',integ:'_integ',abs:'_abs',neg:'_neg',scale:'_scale',offset:'_offset'};
+ const update=()=>{val.wrap.style.display=['scale','offset'].includes(op.value)?'flex':'none';val.wrap.firstChild?.nodeType===3&&(val.wrap.firstChild.textContent=op.value==='scale'?'Factor':'Offset');name.input.value=safeName(v.name)+suffixes[op.value]};op.onchange=update;update();
+ const add=document.createElement('button');add.className='add';add.textContent='＋ Add';
+ add.onclick=()=>addAction(v,{type:'let',op:op.value,value:val.input.value.trim(),name:name.input.value.trim()||'derived_vector'});
+ row.append(op,val.wrap,name.wrap,add);d.appendChild(row);
+ const hint=document.createElement('div');hint.className='note';hint.style.marginTop='5px';hint.textContent='Creates a vector with let. Derivative and integral are evaluated against the analysis scale.';d.appendChild(hint);
+ return d;
+}
+function safeName(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'vector'}
+function format(a,v){
+ const source=v.name;
+ if(a.type==='meas'){
+  if(a.op==='FIND')return `meas ${analysisType()} ${a.name} FIND ${source} AT=${a.at}`;
+  let expr=`${a.op} ${source}`;if(a.from)expr+=` FROM=${a.from}`;if(a.to)expr+=` TO=${a.to}`;
+  return `meas ${analysisType()} ${a.name} ${expr}`;
+ }
+ if(a.type==='point'){
+  if(a.op==='find')return `meas ${analysisType()} ${a.name} FIND ${source} AT=${a.at}`;
+  if(a.op==='first')return `let ${a.name} = ${source}[0]\nprint ${a.name}`;
+  const indexName=`${a.name}_idx`;
+  return `let ${indexName} = length(${source}) - 1\nprint ${indexName}\nlet ${a.name} = ${source}[${indexName}]\nprint ${a.name}`;
+ }
+ let rhs={deriv:`deriv(${source})`,integ:`integ(${source})`,abs:`abs(${source})`,neg:`-(${source})`,scale:`${source}*(${a.value})`,offset:`${source}+(${a.value})`}[a.op];
+ return `let ${a.name} = ${rhs}`;
+}
+function analysisType(){
+ const s=$('netlist').value.toLowerCase();
+ if(/^\s*\.tran\b/m.test(s))return 'tran';if(/^\s*\.ac\b/m.test(s))return 'ac';if(/^\s*\.dc\b/m.test(s))return 'dc';if(/^\s*\.noise\b/m.test(s))return 'noise';return 'tran';
+}
+function updateOutput(){
+ const lines=['* Generated by ngspice Vector Explorer'];
+ if(generatedLines.length && globalSnapshot){
+  if(globalSnapshot.fromValue)lines.push(`let ${globalSnapshot.fromName} = ${globalSnapshot.fromValue}`);
+  if(globalSnapshot.toValue)lines.push(`let ${globalSnapshot.toName} = ${globalSnapshot.toValue}`);
+  if(globalSnapshot.fromValue||globalSnapshot.toValue)lines.push('');
+ }
+ let previousSource=null;
+ generatedLines.forEach(item=>{
+  if(item.source!==previousSource){lines.push(`* ${item.source}`);previousSource=item.source;}
+  lines.push(item.command);
+ });
+ $('commands').textContent=generatedLines.length
+  ? lines.join('\n')
+  : '* Expand a source vector, choose an operation, then click Add.';
+ const panel=$('outputPanel');
+ if(panel && panel.classList.contains('floating')){
+  requestAnimationFrame(()=>{$('commands').scrollTop=$('commands').scrollHeight;});
+ }
+}
+$('analyze').onclick=analyze;
+$('clear').onclick=()=>{generatedLines=[];globalSnapshot=null;updateOutput();$('status').textContent='Generated lines cleared.'};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('commands').textContent);$('status').textContent='Commands copied.'}catch(e){$('status').textContent='Clipboard unavailable; select and copy the command text.'}};
+$('floatingToggle').onchange=()=>{
+ const panel=$('outputPanel');
+ panel.classList.toggle('floating',$('floatingToggle').checked);
+ panel.classList.toggle('docked',!$('floatingToggle').checked);
+};
+analyze();
+</script>
+</body>
+</html>

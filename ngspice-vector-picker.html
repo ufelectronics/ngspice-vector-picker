@@ -303,9 +303,9 @@ function format(a,v){
  }
  if(a.type==='point'){
   if(a.op==='find')return `meas ${analysisType()} ${a.name} FIND ${source} AT=${a.at}`;
-  if(a.op==='first')return `let ${a.name} = ${source}[0]`;
+  if(a.op==='first')return `let ${a.name} = ${source}[0]\nprint ${a.name}`;
   const indexName=`${a.name}_idx`;
-  return `let ${indexName} = length(${source}) - 1\nlet ${a.name} = ${source}[${indexName}]`;
+  return `let ${indexName} = length(${source}) - 1\nprint ${indexName}\nlet ${a.name} = ${source}[${indexName}]\nprint ${a.name}`;
  }
  let rhs={deriv:`deriv(${source})`,integ:`integ(${source})`,abs:`abs(${source})`,neg:`-(${source})`,scale:`${source}*(${a.value})`,offset:`${source}+(${a.value})`}[a.op];
  return `let ${a.name} = ${rhs}`;
