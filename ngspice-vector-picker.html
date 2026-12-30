@@ -85,7 +85,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101215;border:1px so
     <div class="note" style="margin:0 0 10px">Expand a source vector, choose an operation and its parameters, then click Add. Each click adds a command line to the list below.</div>
     <div class="columns" id="columns"></div>
     <section class="output floating" id="outputPanel">
-      <div class="outputtop"><h2 style="margin:0">Generated ngspice commands</h2><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label class="output-toggle"><input type="checkbox" id="floatingToggle" checked> Floating output</label><button class="small" id="copy">Copy</button> <button class="small" id="clear">Clear generated lines</button></div></div>
+      <div class="outputtop"><h2 style="margin:0">Generated ngspice commands</h2><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label class="output-toggle"><input type="checkbox" id="floatingToggle" checked> Floating output</label><button class="small" id="copy">Copy</button> <button class="small" id="save">Save</button> <button class="small" id="clear">Clear generated lines</button></div></div>
       <div class="note" style="margin-top:6px">These are command snippets for a <code>.control</code> block (or interactive ngspice session). Measurements are scalar results; <code>let</code> expressions create vectors.</div>
       <pre id="commands">* Select an operation above to build commands.</pre>
     </section>
@@ -340,6 +340,38 @@ function updateOutput(){
 $('analyze').onclick=analyze;
 $('clear').onclick=()=>{generatedLines=[];globalSnapshot=null;updateOutput();$('status').textContent='Generated lines cleared.'};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('commands').textContent);$('status').textContent='Commands copied.'}catch(e){$('status').textContent='Clipboard unavailable; select and copy the command text.'}};
+$('save').onclick=async()=>{
+ const now=new Date();
+ const pad=n=>String(n).padStart(2,'0');
+ const stamp=`${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+ const filename=`ngspice-commands-${stamp}.txt`;
+ const content=$('commands').textContent;
+ try{
+  if(window.showSaveFilePicker){
+   const handle=await window.showSaveFilePicker({
+    suggestedName:filename,
+    types:[{description:'Text files',accept:{'text/plain':['.txt']}}]
+   });
+   const writable=await handle.createWritable();
+   await writable.write(content);
+   await writable.close();
+  }else{
+   const blob=new Blob([content],{type:'text/plain;charset=utf-8'});
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement('a');
+   link.href=url;
+   link.download=filename;
+   document.body.appendChild(link);
+   link.click();
+   link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  $('status').textContent=`Commands saved as ${filename}.`;
+ }catch(err){
+  if(err.name==='AbortError'){$('status').textContent='Save cancelled.';return;}
+  $('status').textContent=`Could not save commands: ${err.message}`;
+ }
+};
 const outputPanel=$('outputPanel');
 const outputTitlebar=outputPanel.querySelector('.outputtop');
 let dragState=null;
