@@ -66,6 +66,10 @@ Saved files use the naming pattern:
 
 The timestamp is based on the computer's local date and time.
 
+## Screenshots
+
+[View screenshots](screenshots/)
+
 ## Getting started
 
 1. Download or clone this repository.
