@@ -53,6 +53,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101215;border:1px so
 <main>
   <h1>ngspice Vector Explorer</h1>
   <div class="sub">A local, browser-only prototype for exploring source vectors and building ngspice commands.</div>
+  <div class="topbar" style="margin-top:0">
+    <input id="netlistFile" type="file" accept=".cir,.sp,.spi,.net,.ckt,.txt" hidden>
+    <button class="primary" id="importNetlist">Import netlist</button>
+    <input id="netlistPath" type="text" readonly placeholder="No netlist file selected" aria-label="Selected netlist file" style="flex:1;min-width:220px">
+    <button id="reloadNetlist" disabled>Reload file</button>
+  </div>
   <h2>1. Netlist</h2>
   <textarea id="netlist" spellcheck="false" aria-label="SPICE netlist"></textarea>
   <div class="topbar">
@@ -99,6 +105,26 @@ XU1 Gate Vout 0 TLC555_6
 const $=id=>document.getElementById(id);
 let sources=[], vectorGroups=[], generatedLines=[], globalSnapshot=null;
 $('netlist').value=example;
+let selectedNetlistFile=null;
+$('importNetlist').onclick=()=>$('netlistFile').click();
+$('netlistFile').addEventListener('change',async()=>{
+ const file=$('netlistFile').files?.[0];
+ if(!file)return;
+ selectedNetlistFile=file;
+ $('netlistPath').value=file.name;
+ $('reloadNetlist').disabled=false;
+ await loadSelectedNetlist();
+});
+async function loadSelectedNetlist(){
+ if(!selectedNetlistFile)return;
+ try{
+  $('netlist').value=await selectedNetlistFile.text();
+  $('status').textContent=`Loaded ${selectedNetlistFile.name}. Click Analyze.`;
+ }catch(err){
+  $('status').textContent=`Could not read ${selectedNetlistFile.name}: ${err.message}`;
+ }
+}
+$('reloadNetlist').onclick=loadSelectedNetlist;
 $('loadExample').onclick=()=>{$('netlist').value=example;$('status').textContent='Example loaded. Click Analyze.'};
 function cleanLines(s){
  const out=[]; for(const raw of s.split(/\r?\n/)){let t=raw.trim();if(!t||/^[*;]/.test(t))continue;
