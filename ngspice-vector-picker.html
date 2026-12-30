@@ -37,7 +37,10 @@ button.small{font-size:12px;padding:4px 7px}
 .add{font-size:11px;padding:4px 8px;background:#254b3b;border-color:#397357}
 .output{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
 .outputtop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.output.floating{position:fixed;right:18px;bottom:18px;width:min(560px,calc(100vw - 36px));height:290px;z-index:1000;margin:0;box-shadow:0 8px 30px #0009;display:flex;flex-direction:column;background:rgba(34,38,43,.97)}
+.output.floating{position:fixed;left:auto;top:auto;right:18px;bottom:18px;width:min(560px,calc(100vw - 36px));height:290px;z-index:1000;margin:0;box-shadow:0 8px 30px #0009;display:flex;flex-direction:column;background:rgba(34,38,43,.97)}
+.output.floating .outputtop{cursor:move;user-select:none;touch-action:none}
+.output.floating .outputtop button,.output.floating .outputtop input{cursor:pointer}
+.output.floating.dragging{opacity:.96;box-shadow:0 12px 36px #000b}
 .output.floating pre{flex:1;min-height:0;overflow:auto;margin-bottom:0}
 .output.docked pre{max-height:420px;overflow:auto}
 .output-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:400}
@@ -337,10 +340,63 @@ function updateOutput(){
 $('analyze').onclick=analyze;
 $('clear').onclick=()=>{generatedLines=[];globalSnapshot=null;updateOutput();$('status').textContent='Generated lines cleared.'};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('commands').textContent);$('status').textContent='Commands copied.'}catch(e){$('status').textContent='Clipboard unavailable; select and copy the command text.'}};
+const outputPanel=$('outputPanel');
+const outputTitlebar=outputPanel.querySelector('.outputtop');
+let dragState=null;
+function clampOutputPosition(left,top){
+ const maxLeft=Math.max(0,window.innerWidth-outputPanel.offsetWidth);
+ const maxTop=Math.max(0,window.innerHeight-outputPanel.offsetHeight);
+ return {left:Math.min(Math.max(0,left),maxLeft),top:Math.min(Math.max(0,top),maxTop)};
+}
+outputTitlebar.addEventListener('pointerdown',event=>{
+ if(!outputPanel.classList.contains('floating'))return;
+ if(event.target.closest('button,input,label'))return;
+ const rect=outputPanel.getBoundingClientRect();
+ dragState={pointerId:event.pointerId,offsetX:event.clientX-rect.left,offsetY:event.clientY-rect.top};
+ outputTitlebar.setPointerCapture(event.pointerId);
+ outputPanel.classList.add('dragging');
+ outputPanel.style.left=`${rect.left}px`;
+ outputPanel.style.top=`${rect.top}px`;
+ outputPanel.style.right='auto';
+ outputPanel.style.bottom='auto';
+});
+outputTitlebar.addEventListener('pointermove',event=>{
+ if(!dragState||event.pointerId!==dragState.pointerId)return;
+ const pos=clampOutputPosition(event.clientX-dragState.offsetX,event.clientY-dragState.offsetY);
+ outputPanel.style.left=`${pos.left}px`;
+ outputPanel.style.top=`${pos.top}px`;
+});
+function stopOutputDrag(event){
+ if(!dragState||event.pointerId!==dragState.pointerId)return;
+ dragState=null;
+ outputPanel.classList.remove('dragging');
+}
+outputTitlebar.addEventListener('pointerup',stopOutputDrag);
+outputTitlebar.addEventListener('pointercancel',stopOutputDrag);
+window.addEventListener('resize',()=>{
+ if(!outputPanel.classList.contains('floating'))return;
+ const rect=outputPanel.getBoundingClientRect();
+ const pos=clampOutputPosition(rect.left,rect.top);
+ outputPanel.style.left=`${pos.left}px`;
+ outputPanel.style.top=`${pos.top}px`;
+});
 $('floatingToggle').onchange=()=>{
  const panel=$('outputPanel');
- panel.classList.toggle('floating',$('floatingToggle').checked);
- panel.classList.toggle('docked',!$('floatingToggle').checked);
+ if($('floatingToggle').checked){
+  panel.classList.add('floating');
+  panel.classList.remove('docked');
+  panel.style.left='';
+  panel.style.top='';
+  panel.style.right='18px';
+  panel.style.bottom='18px';
+ }else{
+  panel.classList.remove('floating');
+  panel.classList.add('docked');
+  panel.style.left='';
+  panel.style.top='';
+  panel.style.right='';
+  panel.style.bottom='';
+ }
 };
 analyze();
 </script>
