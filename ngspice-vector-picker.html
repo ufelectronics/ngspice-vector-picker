@@ -167,9 +167,10 @@ function measureAction(v){
 function derivedAction(v){
  const d=actionBlock('Derived vectors');
  const row=document.createElement('div');row.className='controls';
- const op=document.createElement('select');[['deriv','Derivative'],['integ','Integral vector'],['abs','Absolute value'],['neg','Negate'],['scale','Multiply by factor'],['offset','Add offset']].forEach(([a,b])=>{let o=document.createElement('option');o.value=a;o.textContent=b;op.appendChild(o)});
- const val=field('Value','2','text','60px'),name=field('New vector',safeName(v.name)+'_derived','text','115px');
- const update=()=>{val.wrap.style.display=['scale','offset'].includes(op.value)?'flex':'none';val.wrap.firstChild?.nodeType===3&&(val.wrap.firstChild.textContent=op.value==='scale'?'Factor':'Offset')};op.onchange=update;update();
+ const op=document.createElement('select');[['deriv','Derivative','_deriv'],['integ','Integral vector','_integ'],['abs','Absolute value','_abs'],['neg','Negate','_neg'],['scale','Multiply by factor','_scale'],['offset','Add offset','_offset']].forEach(([a,b])=>{let o=document.createElement('option');o.value=a;o.textContent=b;op.appendChild(o)});
+ const val=field('Value','2','text','60px'),name=field('New vector',safeName(v.name)+'_deriv','text','115px');
+ const suffixes={deriv:'_deriv',integ:'_integ',abs:'_abs',neg:'_neg',scale:'_scale',offset:'_offset'};
+ const update=()=>{val.wrap.style.display=['scale','offset'].includes(op.value)?'flex':'none';val.wrap.firstChild?.nodeType===3&&(val.wrap.firstChild.textContent=op.value==='scale'?'Factor':'Offset');name.input.value=safeName(v.name)+suffixes[op.value]};op.onchange=update;update();
  const add=document.createElement('button');add.className='add';add.textContent='＋ Add';
  add.onclick=()=>addAction(v,{type:'let',op:op.value,value:val.input.value.trim(),name:name.input.value.trim()||'derived_vector'});
  row.append(op,val.wrap,name.wrap,add);d.appendChild(row);
