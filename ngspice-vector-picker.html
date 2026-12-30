@@ -169,7 +169,7 @@ function makeVector(v){
  const kind=document.createElement('span');kind.className='kind';kind.textContent=v.kind;
  head.append(fold,name,kind);el.appendChild(head);
  const details=document.createElement('div');details.className='details';
- details.appendChild(measureAction(v));details.appendChild(derivedAction(v));el.appendChild(details);
+ details.appendChild(measureAction(v));details.appendChild(singlePointAction(v));details.appendChild(derivedAction(v));el.appendChild(details);
  return el;
 }
 function actionBlock(title){const d=document.createElement('div');d.className='action';const t=document.createElement('div');t.className='actiontitle';t.textContent=title;d.appendChild(t);return d}
@@ -191,8 +191,15 @@ function field(label,value,type='text',width){const l=document.createElement('la
 function measureAction(v){
  const d=actionBlock('Scalar measurements');
  const row=document.createElement('div');row.className='controls';
- const op=document.createElement('select');['MAX','MIN','AVG','RMS','PP','INTEG'].forEach(x=>{let o=document.createElement('option');o.value=x;o.textContent=x==='PP'?'Peak-to-peak':x==='INTEG'?'Integral':x;op.appendChild(o)});
- const from=field('From','$&t_start','text','90px'),to=field('To','$&t_end','text','90px'),name=field('Result',safeName(v.name)+'_max','text','105px');
+ const op=document.createElement('select');
+ ['MAX','MIN','AVG','RMS','PP','INTEG'].forEach(x=>{
+  let o=document.createElement('option');o.value=x;
+  o.textContent=x==='PP'?'Peak-to-peak':x==='INTEG'?'Integral':x;
+  op.appendChild(o);
+ });
+ const from=field('From','$&t_start','text','90px');
+ const to=field('To','$&t_end','text','90px');
+ const name=field('Result',safeName(v.name)+'_max','text','105px');
  const syncGlobal=()=>{
   const fn=safeName($('globalFromName').value)||'t_start';
   const tn=safeName($('globalToName').value)||'t_end';
@@ -200,27 +207,51 @@ function measureAction(v){
   to.input.value=$('globalTo').value.trim()?`$&${tn}`:'';
  };
  syncGlobal();
- // If a per-measurement boundary is cleared, restore its current global variable.
  const restoreGlobalBoundary=(input, globalValueId, globalNameId)=>{
   input.addEventListener('blur',()=>{
    if(!input.value.trim() && $(globalValueId).value.trim()){
-    const variableName=safeName($(globalNameId).value)||(
-     globalValueId==='globalFrom'?'t_start':'t_end'
-    );
+    const variableName=safeName($(globalNameId).value)||(globalValueId==='globalFrom'?'t_start':'t_end');
     input.value=`$&${variableName}`;
    }
   });
  };
  restoreGlobalBoundary(from.input,'globalFrom','globalFromName');
  restoreGlobalBoundary(to.input,'globalTo','globalToName');
- op.onchange=()=>{name.input.value=safeName(v.name)+'_'+op.value.toLowerCase()};
+ const update=()=>{
+  name.input.value=safeName(v.name)+'_'+op.value.toLowerCase();
+ };
+ op.onchange=update;update();
  const add=document.createElement('button');add.className='add';add.textContent='＋ Add';
  add.onclick=()=>{
   const params={type:'meas',op:op.value,from:from.input.value.trim(),to:to.input.value.trim(),name:name.input.value.trim()||'measurement'};
   addAction(v,params);
  };
  row.append(op,from.wrap,to.wrap,name.wrap,add);d.appendChild(row);
- const hint=document.createElement('div');hint.className='note';hint.style.marginTop='5px';hint.textContent='From / To default to the global time variables. Edit either field to override it for this measurement.';d.appendChild(hint);
+ const hint=document.createElement('div');hint.className='note';hint.style.marginTop='5px';
+ hint.textContent='MAX, MIN, AVG, RMS, PP and INTEG use optional From / To bounds.';
+ d.appendChild(hint);
+ return d;
+}
+function singlePointAction(v){
+ const d=actionBlock('Single-point measurements');
+ const row=document.createElement('div');row.className='controls';
+ const op=document.createElement('select');
+ [['first','First value'],['last','Last value'],['find','Value at specified time (FIND)']].forEach(([value,label])=>{
+  const option=document.createElement('option');option.value=value;option.textContent=label;op.appendChild(option);
+ });
+ const at=field('At','25u','text','75px');
+ const name=field('Result',safeName(v.name)+'_first','text','115px');
+ const update=()=>{
+  at.wrap.style.display=op.value==='find'?'flex':'none';
+  name.input.value=safeName(v.name)+(op.value==='find'?'_at_time':`_${op.value}`);
+ };
+ op.onchange=update;update();
+ const add=document.createElement('button');add.className='add';add.textContent='＋ Add';
+ add.onclick=()=>addAction(v,{type:'point',op:op.value,at:at.input.value.trim(),name:name.input.value.trim()||'point_value'});
+ row.append(op,at.wrap,name.wrap,add);d.appendChild(row);
+ const hint=document.createElement('div');hint.className='note';hint.style.marginTop='5px';
+ hint.textContent='Retrieves the first or final stored sample, or uses FIND to retrieve the vector value at a specified time or sweep value.';
+ d.appendChild(hint);
  return d;
 }
 function derivedAction(v){
@@ -240,8 +271,15 @@ function safeName(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/
 function format(a,v){
  const source=v.name;
  if(a.type==='meas'){
+  if(a.op==='FIND')return `meas ${analysisType()} ${a.name} FIND ${source} AT=${a.at}`;
   let expr=`${a.op} ${source}`;if(a.from)expr+=` FROM=${a.from}`;if(a.to)expr+=` TO=${a.to}`;
   return `meas ${analysisType()} ${a.name} ${expr}`;
+ }
+ if(a.type==='point'){
+  if(a.op==='find')return `meas ${analysisType()} ${a.name} FIND ${source} AT=${a.at}`;
+  if(a.op==='first')return `let ${a.name} = ${source}[0]`;
+  const indexName=`${a.name}_idx`;
+  return `let ${indexName} = length(${source}) - 1\nlet ${a.name} = ${source}[${indexName}]`;
  }
  let rhs={deriv:`deriv(${source})`,integ:`integ(${source})`,abs:`abs(${source})`,neg:`-(${source})`,scale:`${source}*(${a.value})`,offset:`${source}+(${a.value})`}[a.op];
  return `let ${a.name} = ${rhs}`;
