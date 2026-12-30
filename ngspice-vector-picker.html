@@ -58,6 +58,16 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101215;border:1px so
   </div>
   <div id="results" hidden>
     <div class="summary" id="summary"></div>
+    <section class="output" style="margin:12px 0">
+      <h2>Global time boundaries</h2>
+      <div class="controls" style="gap:12px">
+        <label>From <input id="globalFrom" type="text" value="0" style="width:85px"></label>
+        <label>Variable <input id="globalFromName" type="text" value="t_start" style="width:105px"></label>
+        <label>To <input id="globalTo" type="text" value="" placeholder="e.g. 50u" style="width:85px"></label>
+        <label>Variable <input id="globalToName" type="text" value="t_end" style="width:105px"></label>
+      </div>
+      <div class="note" style="margin-top:7px">These defaults are used by newly added scalar measurements. You can override either boundary in an individual measurement. Changes do not rewrite commands already generated.</div>
+    </section>
     <div class="note" style="margin:0 0 10px">Expand a source vector, choose an operation and its parameters, then click Add. Each click adds a command line to the list below.</div>
     <div class="columns" id="columns"></div>
     <section class="output">
@@ -82,7 +92,7 @@ XU1 Gate Vout 0 TLC555_6
 .tran 1n 100u
 .end`;
 const $=id=>document.getElementById(id);
-let sources=[], vectorGroups=[], generatedLines=[];
+let sources=[], vectorGroups=[], generatedLines=[], globalSnapshot=null;
 $('netlist').value=example;
 $('loadExample').onclick=()=>{$('netlist').value=example;$('status').textContent='Example loaded. Click Analyze.'};
 function cleanLines(s){
@@ -125,7 +135,7 @@ function analyze(){
   {title:'Element / device currents',items:currentVectors},
   {title:'Transistor terminal currents',items:transistorVectors}
  ];
- sources=vecs;generatedLines=[];render();
+ sources=vecs;generatedLines=[];globalSnapshot=null;render();
  $('results').hidden=false;
  $('summary').innerHTML=`<span><b>${vecs.length}</b> candidate source vectors</span><span><b>${nodes.size}</b> non-ground nodes</span><span><b>${currents.length}</b> element-current vectors</span><span><b>${bjts.length}</b> BJTs</span><span class="warn">Analysis is structural; model-dependent vectors may need verification in ngspice.</span>`;
  $('status').textContent=`Analyzed ${vecs.length} candidate vectors.`;
@@ -159,6 +169,14 @@ function makeVector(v){
 }
 function actionBlock(title){const d=document.createElement('div');d.className='action';const t=document.createElement('div');t.className='actiontitle';t.textContent=title;d.appendChild(t);return d}
 function addAction(v,obj){
+ if(!globalSnapshot){
+  globalSnapshot={
+   fromValue:$('globalFrom').value.trim(),
+   fromName:safeName($('globalFromName').value)||'t_start',
+   toValue:$('globalTo').value.trim(),
+   toName:safeName($('globalToName').value)||'t_end'
+  };
+ }
  const command=format(obj,v);
  generatedLines.push({source:v.name,command});
  updateOutput();
@@ -168,13 +186,36 @@ function field(label,value,type='text',width){const l=document.createElement('la
 function measureAction(v){
  const d=actionBlock('Scalar measurements');
  const row=document.createElement('div');row.className='controls';
- const op=document.createElement('select');['MAX','MIN','AVG','RMS','PP','INTEG'].forEach(x=>{let o=document.createElement('option');o.value=x;o.textContent=x==='PP'?'Peak-to-peak':x==='INTEG'?'Integral':x;o.title=x;op.appendChild(o)});
- const from=field('From','0','text','65px'),to=field('To','','text','65px'),name=field('Result',safeName(v.name)+'_max','text','105px');
+ const op=document.createElement('select');['MAX','MIN','AVG','RMS','PP','INTEG'].forEach(x=>{let o=document.createElement('option');o.value=x;o.textContent=x==='PP'?'Peak-to-peak':x==='INTEG'?'Integral':x;op.appendChild(o)});
+ const from=field('From','$&t_start','text','90px'),to=field('To','$&t_end','text','90px'),name=field('Result',safeName(v.name)+'_max','text','105px');
+ const syncGlobal=()=>{
+  const fn=safeName($('globalFromName').value)||'t_start';
+  const tn=safeName($('globalToName').value)||'t_end';
+  from.input.value=$('globalFrom').value.trim()?`$&${fn}`:'';
+  to.input.value=$('globalTo').value.trim()?`$&${tn}`:'';
+ };
+ syncGlobal();
+ // If a per-measurement boundary is cleared, restore its current global variable.
+ const restoreGlobalBoundary=(input, globalValueId, globalNameId)=>{
+  input.addEventListener('blur',()=>{
+   if(!input.value.trim() && $(globalValueId).value.trim()){
+    const variableName=safeName($(globalNameId).value)||(
+     globalValueId==='globalFrom'?'t_start':'t_end'
+    );
+    input.value=`$&${variableName}`;
+   }
+  });
+ };
+ restoreGlobalBoundary(from.input,'globalFrom','globalFromName');
+ restoreGlobalBoundary(to.input,'globalTo','globalToName');
  op.onchange=()=>{name.input.value=safeName(v.name)+'_'+op.value.toLowerCase()};
  const add=document.createElement('button');add.className='add';add.textContent='＋ Add';
- add.onclick=()=>{let params={type:'meas',op:op.value,from:from.input.value.trim(),to:to.input.value.trim(),name:name.input.value.trim()||'measurement'};addAction(v,params)};
+ add.onclick=()=>{
+  const params={type:'meas',op:op.value,from:from.input.value.trim(),to:to.input.value.trim(),name:name.input.value.trim()||'measurement'};
+  addAction(v,params);
+ };
  row.append(op,from.wrap,to.wrap,name.wrap,add);d.appendChild(row);
- const hint=document.createElement('div');hint.className='note';hint.style.marginTop='5px';hint.textContent='Optional FROM / TO bounds use ngspice time or sweep units. Leave To empty to omit the upper bound.';d.appendChild(hint);
+ const hint=document.createElement('div');hint.className='note';hint.style.marginTop='5px';hint.textContent='From / To default to the global time variables. Edit either field to override it for this measurement.';d.appendChild(hint);
  return d;
 }
 function derivedAction(v){
@@ -206,6 +247,11 @@ function analysisType(){
 }
 function updateOutput(){
  const lines=['* Generated by ngspice Vector Explorer'];
+ if(generatedLines.length && globalSnapshot){
+  if(globalSnapshot.fromValue)lines.push(`let ${globalSnapshot.fromName} = ${globalSnapshot.fromValue}`);
+  if(globalSnapshot.toValue)lines.push(`let ${globalSnapshot.toName} = ${globalSnapshot.toValue}`);
+  if(globalSnapshot.fromValue||globalSnapshot.toValue)lines.push('');
+ }
  let previousSource=null;
  generatedLines.forEach(item=>{
   if(item.source!==previousSource){lines.push(`* ${item.source}`);previousSource=item.source;}
@@ -216,7 +262,7 @@ function updateOutput(){
   : '* Expand a source vector, choose an operation, then click Add.';
 }
 $('analyze').onclick=analyze;
-$('clear').onclick=()=>{generatedLines=[];updateOutput();$('status').textContent='Generated lines cleared.'};
+$('clear').onclick=()=>{generatedLines=[];globalSnapshot=null;updateOutput();$('status').textContent='Generated lines cleared.'};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('commands').textContent);$('status').textContent='Commands copied.'}catch(e){$('status').textContent='Clipboard unavailable; select and copy the command text.'}};
 analyze();
 </script>
