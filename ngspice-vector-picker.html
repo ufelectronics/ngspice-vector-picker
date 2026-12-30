@@ -82,7 +82,7 @@ XU1 Gate Vout 0 TLC555_6
 .tran 1n 100u
 .end`;
 const $=id=>document.getElementById(id);
-let sources=[], generatedLines=[];
+let sources=[], vectorGroups=[], generatedLines=[];
 $('netlist').value=example;
 $('loadExample').onclick=()=>{$('netlist').value=example;$('status').textContent='Example loaded. Click Analyze.'};
 function cleanLines(s){
@@ -111,23 +111,36 @@ function analyze(){
    // Keep its instance visible as a note rather than asserting i(X...) is available.
   }
  }
- const vecs=[...Array.from(nodes).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(n=>({name:`v(${n})`,kind:'Node voltage'})),
- ...currents.sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true})),
- ...bjts.flatMap(q=>['ic','ib','ie'].map(term=>({name:`@${q.name}[${term}]`,label:`@${q.name}[${term}]`,kind:`${q.label} terminal current`})))];
+ const voltageVectors=Array.from(nodes)
+  .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
+  .map(n=>({name:`v(${n})`,kind:'Node voltage'}));
+ const currentVectors=currents
+  .sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
+ const transistorVectors=bjts
+  .sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}))
+  .flatMap(q=>['ic','ib','ie'].map(term=>({name:`@${q.name}[${term}]`,label:`@${q.name}[${term}]`,kind:`${q.label} terminal current`})));
+ const vecs=[...voltageVectors,...currentVectors,...transistorVectors];
+ vectorGroups=[
+  {title:'Node voltages',items:voltageVectors},
+  {title:'Element / device currents',items:currentVectors},
+  {title:'Transistor terminal currents',items:transistorVectors}
+ ];
  sources=vecs;generatedLines=[];render();
  $('results').hidden=false;
  $('summary').innerHTML=`<span><b>${vecs.length}</b> candidate source vectors</span><span><b>${nodes.size}</b> non-ground nodes</span><span><b>${currents.length}</b> element-current vectors</span><span><b>${bjts.length}</b> BJTs</span><span class="warn">Analysis is structural; model-dependent vectors may need verification in ngspice.</span>`;
  $('status').textContent=`Analyzed ${vecs.length} candidate vectors.`;
 }
 function render(){
- const cols=[[],[],[]];sources.forEach((v,i)=>cols[i%3].push({...v,index:i}));
  $('columns').innerHTML='';
- const titles=['Node voltages','Element / device currents','Transistor terminal currents'];
- cols.forEach((items,ci)=>{
+ let globalIndex=0;
+ vectorGroups.forEach(group=>{
   const box=document.createElement('section');box.className='group';
-  box.innerHTML=`<div class="grouphead"><span>${titles[ci]}</span><span class="note">${items.length}</span></div>`;
-  if(!items.length)box.innerHTML+=`<div class="empty">No vectors detected in this category.</div>`;
-  items.forEach(v=>box.appendChild(makeVector(v)));
+  box.innerHTML=`<div class="grouphead"><span>${group.title}</span><span class="note">${group.items.length}</span></div>`;
+  if(!group.items.length)box.innerHTML+=`<div class="empty">No vectors detected in this category.</div>`;
+  group.items.forEach(v=>{
+   box.appendChild(makeVector({...v,index:globalIndex}));
+   globalIndex++;
+  });
   $('columns').appendChild(box);
  });
  updateOutput();
