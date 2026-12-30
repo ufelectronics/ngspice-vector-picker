@@ -120,6 +120,18 @@ The ngspice Vector Picker is under active development and should be considered a
 
 Feedback, bug reports, and suggestions for useful additions are welcome.
 
+## Issues and Feature Requests
+
+Found a bug or have an idea for a new feature?
+
+Please use [GitHub Issues](../../issues) to:
+
+- Report bugs or unexpected behaviour.
+- Suggest new features or improvements.
+- Ask questions about the tool.
+
+When reporting a bug, please include a description of the problem and, if possible, the steps needed to reproduce it.
+
 ## Contributing and feedback
 
 If you find the tool useful, feedback and suggestions are appreciated. They can help guide future development and prioritise additional commands and features.
