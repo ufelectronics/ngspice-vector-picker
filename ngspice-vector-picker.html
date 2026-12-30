@@ -37,6 +37,11 @@ button.small{font-size:12px;padding:4px 7px}
 .add{font-size:11px;padding:4px 8px;background:#254b3b;border-color:#397357}
 .output{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
 .outputtop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.output.floating{position:fixed;right:18px;bottom:18px;width:min(560px,calc(100vw - 36px));height:290px;z-index:1000;margin:0;box-shadow:0 8px 30px #0009;display:flex;flex-direction:column;background:rgba(34,38,43,.97)}
+.output.floating pre{flex:1;min-height:0;overflow:auto;margin-bottom:0}
+.output.docked pre{max-height:420px;overflow:auto}
+.output-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:400}
+.output-toggle input{accent-color:var(--accent)}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101215;border:1px solid var(--line);border-radius:5px;padding:12px;min-height:65px;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
 .empty{padding:16px;color:var(--muted);font-size:12px}
 .warn{color:#e5c27c}.ok{color:var(--green)}
@@ -70,8 +75,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101215;border:1px so
     </section>
     <div class="note" style="margin:0 0 10px">Expand a source vector, choose an operation and its parameters, then click Add. Each click adds a command line to the list below.</div>
     <div class="columns" id="columns"></div>
-    <section class="output">
-      <div class="outputtop"><h2 style="margin:0">Generated ngspice commands</h2><div><button class="small" id="copy">Copy</button> <button class="small" id="clear">Clear generated lines</button></div></div>
+    <section class="output floating" id="outputPanel">
+      <div class="outputtop"><h2 style="margin:0">Generated ngspice commands</h2><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label class="output-toggle"><input type="checkbox" id="floatingToggle" checked> Floating output</label><button class="small" id="copy">Copy</button> <button class="small" id="clear">Clear generated lines</button></div></div>
       <div class="note" style="margin-top:6px">These are command snippets for a <code>.control</code> block (or interactive ngspice session). Measurements are scalar results; <code>let</code> expressions create vectors.</div>
       <pre id="commands">* Select an operation above to build commands.</pre>
     </section>
@@ -260,10 +265,19 @@ function updateOutput(){
  $('commands').textContent=generatedLines.length
   ? lines.join('\n')
   : '* Expand a source vector, choose an operation, then click Add.';
+ const panel=$('outputPanel');
+ if(panel && panel.classList.contains('floating')){
+  requestAnimationFrame(()=>{$('commands').scrollTop=$('commands').scrollHeight;});
+ }
 }
 $('analyze').onclick=analyze;
 $('clear').onclick=()=>{generatedLines=[];globalSnapshot=null;updateOutput();$('status').textContent='Generated lines cleared.'};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('commands').textContent);$('status').textContent='Commands copied.'}catch(e){$('status').textContent='Clipboard unavailable; select and copy the command text.'}};
+$('floatingToggle').onchange=()=>{
+ const panel=$('outputPanel');
+ panel.classList.toggle('floating',$('floatingToggle').checked);
+ panel.classList.toggle('docked',!$('floatingToggle').checked);
+};
 analyze();
 </script>
 </body>
