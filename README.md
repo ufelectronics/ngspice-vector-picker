@@ -2,9 +2,27 @@
 
 A browser-based helper for exploring vectors from a SPICE netlist and generating ngspice measurement and vector commands.
 
-The ngspice Vector Picker is a small, local HTML tool. It helps you inspect the vectors that can be identified in a netlist, configure common operations, and collect the resulting ngspice commands for use in a `.control` block or an interactive ngspice session.
+The ngspice Vector Picker is a small, standalone HTML tool. It helps you inspect the vectors that can be identified in a netlist, configure common operations, and collect the resulting ngspice commands for use in a `.control` block or an interactive ngspice session.
 
 **The tool does not run ngspice simulations.** It analyses the netlist text and generates command snippets for you to use in ngspice.
+
+## Use the tool
+
+The hosted version is available at:
+
+[https://ufelectronics.eu/ngspice-vector-picker/](https://ufelectronics.eu/ngspice-vector-picker/)
+
+You can also download the HTML file from this repository and run it locally.
+
+## Privacy and offline use
+
+The tool runs entirely in your browser.
+
+- No internet connection is required after the page has loaded.
+- Netlists and generated commands are processed locally and are not uploaded or transmitted by the tool.
+- No AI is used to process your data.
+- No external service processes your netlists or generated commands.
+- No ads.
 
 ## Current features
 
@@ -85,15 +103,15 @@ No server, installation, build process, or external service is required. The too
 
 ## Example
 
-For a vector named `v(Buck_Out)`, the First and Last operations generate commands similar to:
+For a node named `Buck_Out`, the First and Last operations generate commands similar to:
 
 ```spice
-let v_buck_out_first = v(Buck_Out)[0]
+let v_buck_out_first = v("Buck_Out")[0]
 print v_buck_out_first
 
-let v_buck_out_last_idx = length(v(Buck_Out)) - 1
+let v_buck_out_last_idx = length(v("Buck_Out")) - 1
 print v_buck_out_last_idx
-let v_buck_out_last = v(Buck_Out)[v_buck_out_last_idx]
+let v_buck_out_last = v("Buck_Out")[v_buck_out_last_idx]
 print v_buck_out_last
 ```
 
@@ -103,7 +121,7 @@ Scalar measurements can use the configured global time-boundary variables, for e
 let t_start = 10u
 let t_end = 50u
 
-meas tran v_buck_out_max MAX v(Buck_Out) FROM=$&t_start TO=$&t_end
+meas tran v_buck_out_max MAX v("Buck_Out") FROM=$&t_start TO=$&t_end
 ```
 
 Generated commands are snippets. Check that the selected vectors, analysis type, and time boundaries are appropriate for your simulation before running them.
