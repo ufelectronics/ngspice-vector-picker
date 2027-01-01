@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ngspice Vector Picker v0.1.0 — Prototype</title>
+<title>ngspice Vector Picker v0.1.1</title>
 <style>
 :root{color-scheme:dark;--bg:#17191c;--panel:#22262b;--panel2:#292e34;--line:#3a4149;--text:#e7eaee;--muted:#aab2bc;--accent:#77b7ff;--green:#9bd7a7}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif}
@@ -50,12 +50,40 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101215;border:1px so
 .warn{color:#e5c27c}.ok{color:var(--green)}
 @media(max-width:980px){.columns{grid-template-columns:repeat(2,minmax(260px,1fr))}}
 @media(max-width:650px){main{padding:12px}.columns{grid-template-columns:1fr}.status{margin-left:0}}
+.page-header{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:5px}
+.page-header h1{margin:0}
+.page-header h1 span{font-size:12px;color:var(--muted);font-weight:400}
+.page-header a{font-size:13px;color:var(--accent);text-decoration:none}
+.page-header a:hover{text-decoration:underline}
+.privacy-banner{
+  background:#1d3028;
+  border:1px solid #397357;
+  border-radius:6px;
+  padding:12px 15px;
+  margin:12px 0 20px;
+  color:#dcefe2;
+  font-size:13px;
+}
+.privacy-title{font-size:15px;font-weight:600;margin-bottom:6px;color:#a9e3b8}
+.privacy-footer{margin-top:7px;font-weight:600;color:#a9e3b8}
 </style>
 </head>
 <body>
 <main>
-  <h1>ngspice Vector Picker v0.1.0</h1>
-  <div class="sub">A local, browser-only prototype for exploring source vectors and building ngspice commands.</div>
+  <div class="page-header">
+    <h1>ngspice Vector Picker <span>v0.1.0</span></h1>
+    <a href="https://ufelectronics.eu/" target="_blank" rel="noopener">ufelectronics.eu</a>
+  </div>
+  <div class="sub">A browser-based tool for exploring source vectors and building ngspice commands.</div>
+  <div class="privacy-banner">
+    <div class="privacy-title">Local. Private. No internet required.</div>
+    <div>
+      * Runs entirely in your browser. Works without an internet connection.<br>
+      * Your netlists and generated commands are never uploaded or transmitted.<br>
+      * No AI is used in the processing. No external service processes your data.
+    </div>
+    <div class="privacy-footer">Free to use. No ads.</div>
+  </div>
   <div class="topbar" style="margin-top:0">
     <input id="netlistFile" type="file" accept=".cir,.sp,.spi,.net,.ckt,.txt" hidden>
     <button class="primary" id="importNetlist">Import netlist</button>
@@ -298,7 +326,8 @@ function derivedAction(v){
 }
 function safeName(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'vector'}
 function format(a,v){
- const source=v.name;
+ // const source=v.name;
+  const source=v.name.replace(/^([vi])\((.*)\)$/, '$1("$2")');
  if(a.type==='meas'){
   if(a.op==='FIND')return `meas ${analysisType()} ${a.name} FIND ${source} AT=${a.at}`;
   let expr=`${a.op} ${source}`;if(a.from)expr+=` FROM=${a.from}`;if(a.to)expr+=` TO=${a.to}`;
